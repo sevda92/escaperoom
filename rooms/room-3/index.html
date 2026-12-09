@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Room 3: K-Nearest Neighbors (KNN)</title>
+<style>
+  :root {
+    --bg: #12161f;
+    --panel: #1b2230;
+    --panel-inner: #0d1119;
+    --line: #34405a;
+    --line-strong: #4b5c80;
+    --text: #eef1f7;
+    --muted: #b3bcd0;
+    --accent: #ffc857;
+    --accent-text: #1a1405;
+    --good: #7ee0a3;
+    --bad: #ff9b9b;
+    --focus: #8ec5ff;
+  }
+
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    padding: 18px 16px 24px;
+    font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+  }
+
+  .container {
+    max-width: 50rem;
+    margin: 0 auto;
+  }
+
+  .kicker {
+    display: inline-block;
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 4px;
+  }
+
+  h1 {
+    font-size: 1.4rem;
+    margin: 0 0 6px;
+    line-height: 1.25;
+  }
+
+  .muted {
+    color: var(--muted);
+    margin: 0 0 14px;
+  }
+
+  .goal {
+    border: 1px solid var(--accent);
+    border-radius: 8px;
+    padding: 10px 14px;
+    margin: 0 0 16px;
+    background: var(--panel);
+  }
+
+  .statements {
+    display: grid;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+
+  fieldset.card {
+    margin: 0;
+    padding: 14px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--panel);
+    transition: border-color 160ms ease, box-shadow 160ms ease;
+  }
+
+  fieldset.card.attention {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px rgba(255, 200, 87, 0.22);
+  }
+
+  fieldset.card.solved-card {
+    border-color: var(--good);
+  }
+
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .stmt-head {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    margin-bottom: 12px;
+  }
+
+  .stmt-num {
+    flex-shrink: 0;
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--accent);
+    background: var(--panel-inner);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 2px 8px;
+    margin-top: 2px;
+  }
+
+  .stmt-text {
+    margin: 0;
+  }
+
+  .tf-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .tf-opt {
+    position: relative;
+  }
+
+  .tf-opt input[type="radio"] {
+    position: absolute;
+    opacity: 0;
+    width: 1px;
+    height: 1px;
+    pointer-events: none;
+  }
+
+  .tf-opt label {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 40px;
+    padding: 8px 12px;
+    border-radius: 6px;
+    border: 1px solid var(--line);
+    background: var(--panel-inner);
+    color: var(--muted);
+    font-weight: 600;
+    font-size: 0.92rem;
+    letter-spacing: 0.05em;
+    cursor: pointer;
+    user-select: none;
+    transition: border-color 140ms ease, background 140ms ease, color 140ms ease;
+  }
+
+  .tf-opt label:hover {
+    border-color: var(--line-strong);
+    color: var(--text);
+  }
+
+  .tf-opt input[type="radio"]:focus-visible + label {
+    outline: 3px solid var(--focus);
+    outline-offset: 2px;
+  }
+
+  .tf-opt input[type="radio"]:checked + label {
+    border-color: var(--accent);
+    background: rgba(255, 200, 87, 0.16);
+    color: var(--accent);
+  }
+
+  .dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 999px;
+    border: 2px solid currentColor;
+  }
+
+  .tf-opt input[type="radio"]:checked + label .dot {
+    background: var(--accent);
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+
+  button {
+    font: inherit;
+    font-size: 0.95rem;
+    padding: 9px 16px;
+    min-height: 40px;
+    border-radius: 6px;
+    border: 1px solid transparent;
+    cursor: pointer;
+    font-weight: 600;
+  }
+
+  .btn-primary {
+    background: var(--accent);
+    color: var(--accent-text);
+  }
+
+  .btn-primary:hover {
+    filter: brightness(1.07);
+  }
+
+  .btn-ghost {
+    background: transparent;
+    border-color: var(--line);
+    color: var(--muted);
+  }
+
+  .btn-ghost:hover {
+    border-color: var(--accent);
+    color: var(--text);
+  }
+
+  .progress-note {
+    margin-left: auto;
+    font-size: 0.88rem;
+    color: var(--muted);
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 2px;
+  }
+
+  #feedback {
+    min-height: 1.5em;
+    margin: 8px 0 12px;
+    padding: 0;
+    font-weight: 600;
+  }
+
+  #feedback.bad,
+  #feedback.good {
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: var(--panel);
+  }
+
+  #feedback.bad {
+    color: var(--bad);
+    border: 1px solid rgba(255, 155, 155, 0.45);
+  }
+
+  #feedback.good {
+    color: var(--good);
+    border: 1px solid rgba(126, 224, 163, 0.5);
+  }
+
+  #exit-box {
+    display: none;
+    border: 2px solid var(--good);
+    border-radius: 8px;
+    padding: 14px;
+    margin: 14px 0;
+    background: rgba(126, 224, 163, 0.08);
+  }
+
+  #exit-box.on {
+    display: block;
+  }
+
+  #exit-code {
+    margin: 6px 0;
+    font-size: 1.65rem;
+    letter-spacing: 0.14em;
+    font-weight: 700;
+    color: var(--good);
+  }
+
+  /* Standalone Room Lock (shown only when opened directly outside shell iframe) */
+  #standalone-lock {
+    display: none;
+    margin-top: 14px;
+    padding: 14px;
+    border: 2px solid var(--line);
+    border-radius: 8px;
+    background: var(--panel);
+  }
+
+  #standalone-lock.visible {
+    display: block;
+  }
+
+  #standalone-lock.glow {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(255, 200, 87, 0.22);
+  }
+
+  #standalone-lock.shake {
+    animation: shake 0.3s;
+  }
+
+  .lock-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 8px;
+  }
+
+  .lock-row input {
+    flex: 1 1 12rem;
+    min-width: 0;
+    font: inherit;
+    font-size: 1.05rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    padding: 8px 10px;
+    border-radius: 6px;
+    border: 1px solid var(--line);
+    background: var(--panel-inner);
+    color: var(--text);
+  }
+
+  #standalone-lock-msg {
+    margin: 8px 0 0;
+    min-height: 1.4em;
+    font-weight: 600;
+  }
+
+  #standalone-lock-msg.bad { color: var(--bad); }
+  #standalone-lock-msg.good { color: var(--good); }
+
+  #facts-box {
+    display: none;
+    margin-top: 12px;
+    padding: 12px 14px;
+    border: 1px solid rgba(126, 224, 163, 0.55);
+    border-radius: 8px;
+    background: var(--panel-inner);
+  }
+
+  #facts-box.on {
+    display: block;
+  }
+
+  #facts-box h2 {
+    margin: 0 0 8px;
+    font-size: 1.05rem;
+    color: var(--good);
+  }
+
+  #facts-box ul {
+    margin: 0;
+    padding-left: 20px;
+    color: var(--text);
+  }
+
+  #facts-box li {
+    margin: 4px 0;
+  }
+
+  .lesson {
+    margin-top: 16px;
+    padding-top: 10px;
+    border-top: 1px solid var(--line);
+    font-size: 0.9rem;
+    color: var(--muted);
+  }
+
+  @keyframes shake {
+    25% { transform: translateX(-6px); }
+    75% { transform: translateX(6px); }
+  }
+
+  @media (max-width: 500px) {
+    .tf-row {
+      grid-template-columns: 1fr;
+    }
+    .progress-note {
+      margin-left: 0;
+      width: 100%;
+    }
+  }
+</style>
+</head>
+<body>
+<main class="container">
+  <span class="kicker">Room 3 // Distance-Based Learning</span>
+  <h1>Room 3: K-Nearest Neighbors (KNN)</h1>
+  <p class="muted">Inspect each statement about K-Nearest Neighbors (KNN) and decide whether it is True or False.</p>
+
+  <div class="goal">
+    <strong>Goal:</strong> Answer all 4 True/False statements correctly to reveal the room's exit code word.
+  </div>
+
+  <form id="quiz-form" novalidate>
+    <div class="statements" id="statements"></div>
+
+    <div class="actions">
+      <button class="btn-primary" id="verify-btn" type="submit">Verify Answers</button>
+      <button class="btn-ghost" id="reset-btn" type="button">Clear</button>
+      <span class="progress-note" id="progress-note">0 of 4 answered</span>
+    </div>
+  </form>
+
+  <p id="feedback" role="status" aria-live="polite"></p>
+
+  <div id="exit-box" aria-live="polite">
+    <p style="margin:0;">The door code is:</p>
+    <p id="exit-code"></p>
+    <p class="muted" id="exit-instruction" style="margin:0;">Type this code under the room to open the door.</p>
+  </div>
+
+  <section id="standalone-lock" aria-label="Standalone Room Lock">
+    <form id="standalone-lock-form" autocomplete="off">
+      <label for="standalone-code"><strong>Room Lock (standalone check):</strong></label>
+      <div class="lock-row">
+        <input id="standalone-code" type="text" inputmode="text" autocapitalize="characters" spellcheck="false" placeholder="Enter code word">
+        <button class="btn-primary" type="submit">Unlock Room</button>
+      </div>
+      <p id="standalone-lock-msg" role="status" aria-live="polite"></p>
+    </form>
+
+    <div id="facts-box" aria-live="polite">
+      <h2>Room Unlocked — Verified KNN Facts</h2>
+      <ul>
+        <li>KNN is a lazy learning algorithm that stores the training dataset and performs most computation at prediction time.</li>
+        <li>KNN can be used for both classification (majority vote) and regression (average of the K nearest targets).</li>
+        <li>Feature scaling (normalization or standardization) is critical because KNN relies on distance metrics such as Euclidean distance.</li>
+        <li>Setting <strong>K = 1</strong> makes the model highly sensitive to individual noisy training points and increases overfitting rather than preventing it.</li>
+      </ul>
+    </div>
+  </section>
+
+  <p class="lesson">Lesson link: M4C4, K-Nearest Neighbors (KNN). KNN stores training examples and searches for the K nearest scaled neighbors at prediction time for classification or regression, whereas K = 1 overfits noisy data.</p>
+</main>
+
+<script>
+(function () {
+  "use strict";
+
+  var SLOT = "room-3";
+  var CODE = "NEIGHBOR"; // must match code in room.js
+
+  var STATEMENTS = [
+    {
+      id: 1,
+      text: "K-Nearest Neighbors (KNN) is a lazy learning algorithm that stores the training dataset and performs most computation at prediction time.",
+      answer: true,
+      hint: "Check Statement 1: Does KNN fit parameters up front during training, or does it wait until prediction time to compute distances to stored training points?"
+    },
+    {
+      id: 2,
+      text: "KNN can only be used for classification problems and cannot be applied to regression tasks.",
+      answer: false,
+      hint: "Check Statement 2: If the K nearest neighbors have numeric target values instead of class labels, can you average them to predict a number?"
+    },
+    {
+      id: 3,
+      text: "Feature scaling (such as normalization or standardization) is important for KNN because it relies on distance metrics like Euclidean distance.",
+      answer: true,
+      hint: "Check Statement 3: When one feature ranges 0–1 and another ranges 0–100,000, which feature dominates Euclidean distance if features are unscaled?"
+    },
+    {
+      id: 4,
+      text: "Setting K = 1 always produces the most generalized model and completely prevents overfitting to noisy training data.",
+      answer: false,
+      hint: "Check Statement 4: If K = 1, a query point copies the label of its single closest neighbor—what happens near a noisy or mislabeled training point?"
+    }
+  ];
+
+  var inShell = false;
+  try {
+    inShell = window.self !== window.top;
+  } catch (e) {
+    inShell = true;
+  }
+
+  var statementsEl = document.getElementById("statements");
+  var quizForm = document.getElementById("quiz-form");
+  var resetBtn = document.getElementById("reset-btn");
+  var progressNote = document.getElementById("progress-note");
+  var feedbackEl = document.getElementById("feedback");
+  var exitBox = document.getElementById("exit-box");
+  var exitCodeEl = document.getElementById("exit-code");
+  var exitInstruction = document.getElementById("exit-instruction");
+
+  var standaloneLock = document.getElementById("standalone-lock");
+  var standaloneLockForm = document.getElementById("standalone-lock-form");
+  var standaloneCode = document.getElementById("standalone-code");
+  var standaloneLockMsg = document.getElementById("standalone-lock-msg");
+  var factsBox = document.getElementById("facts-box");
+
+  var attempts = 0;
+
+  if (!inShell) {
+    standaloneLock.classList.add("visible");
+    exitInstruction.textContent = "Enter this code word in the Room Lock below (or under the room inside index.html) to unlock.";
+  }
+
+  function renderStatements() {
+    statementsEl.textContent = "";
+    STATEMENTS.forEach(function (s) {
+      var fs = document.createElement("fieldset");
+      fs.className = "card";
+      fs.id = "card-" + s.id;
+
+      var legend = document.createElement("legend");
+      legend.className = "sr-only";
+      legend.textContent = "Statement " + s.id + ": " + s.text;
+      fs.appendChild(legend);
+
+      var head = document.createElement("div");
+      head.className = "stmt-head";
+      var num = document.createElement("span");
+      num.className = "stmt-num";
+      num.textContent = "0" + s.id;
+      var p = document.createElement("p");
+      p.className = "stmt-text";
+      p.textContent = s.text;
+      head.appendChild(num);
+      head.appendChild(p);
+      fs.appendChild(head);
+
+      var row = document.createElement("div");
+      row.className = "tf-row";
+
+      [
+        { val: "true", label: "TRUE" },
+        { val: "false", label: "FALSE" }
+      ].forEach(function (opt) {
+        var wrap = document.createElement("div");
+        wrap.className = "tf-opt";
+        var id = "s-" + s.id + "-" + opt.val;
+
+        var input = document.createElement("input");
+        input.type = "radio";
+        input.name = "s-" + s.id;
+        input.id = id;
+        input.value = opt.val;
+        input.addEventListener("change", function () {
+          fs.classList.remove("attention");
+          updateProgress();
+        });
+
+        var label = document.createElement("label");
+        label.setAttribute("for", id);
+        var dot = document.createElement("span");
+        dot.className = "dot";
+        dot.setAttribute("aria-hidden", "true");
+        var txt = document.createElement("span");
+        txt.textContent = opt.label;
+        label.appendChild(dot);
+        label.appendChild(txt);
+
+        wrap.appendChild(input);
+        wrap.appendChild(label);
+        row.appendChild(wrap);
+      });
+
+      fs.appendChild(row);
+      statementsEl.appendChild(fs);
+    });
+  }
+
+  function getAnswers() {
+    return STATEMENTS.map(function (s) {
+      var checked = quizForm.querySelector('input[name="s-' + s.id + '"]:checked');
+      return checked ? checked.value === "true" : null;
+    });
+  }
+
+  function updateProgress() {
+    var answered = getAnswers().filter(function (v) { return v !== null; }).length;
+    progressNote.textContent = answered + " of " + STATEMENTS.length + " answered";
+  }
+
+  function say(text, cls) {
+    feedbackEl.textContent = text;
+    feedbackEl.className = cls || "";
+  }
+
+  function clearCardMarks() {
+    STATEMENTS.forEach(function (s) {
+      var c = document.getElementById("card-" + s.id);
+      c.classList.remove("attention", "solved-card");
+    });
+  }
+
+  function onVerify(e) {
+    e.preventDefault();
+    clearCardMarks();
+
+    var answers = getAnswers();
+    var missing = [];
+    var wrong = [];
+
+    STATEMENTS.forEach(function (s, idx) {
+      if (answers[idx] === null) {
+        missing.push(s.id);
+      } else if (answers[idx] !== s.answer) {
+        wrong.push(s);
+      }
+    });
+
+    attempts += 1;
+
+    if (missing.length > 0) {
+      missing.forEach(function (id) {
+        document.getElementById("card-" + id).classList.add("attention");
+      });
+      say(
+        "Please choose True or False for Statement " +
+          missing.map(function (id) { return "#" + id; }).join(", ") +
+          " before verifying.",
+        "bad"
+      );
+      return;
+    }
+
+    if (wrong.length > 0) {
+      var focus = wrong[(attempts - 1) % wrong.length];
+      var correctCount = STATEMENTS.length - wrong.length;
+      document.getElementById("card-" + focus.id).classList.add("attention");
+      say(
+        correctCount + " of " + STATEMENTS.length + " correct. " + focus.hint,
+        "bad"
+      );
+      return;
+    }
+
+    STATEMENTS.forEach(function (s) {
+      document.getElementById("card-" + s.id).classList.add("solved-card");
+    });
+    say("All 4 statements verified! The exit code word is unlocked below.", "good");
+    exitCodeEl.textContent = CODE;
+    exitBox.className = "on";
+
+    if (!inShell) {
+      standaloneLock.classList.add("glow");
+    }
+
+    try {
+      parent.postMessage({ type: "room-solved", slot: SLOT, code: CODE }, "*");
+    } catch (err) { /* ignore outside shell */ }
+  }
+
+  function onReset() {
+    quizForm.reset();
+    clearCardMarks();
+    say("", "");
+    exitBox.className = "";
+    exitCodeEl.textContent = "";
+    standaloneLock.classList.remove("glow", "shake");
+    standaloneLockMsg.textContent = "";
+    standaloneLockMsg.className = "";
+    factsBox.className = "";
+    standaloneCode.value = "";
+    updateProgress();
+  }
+
+  function normalize(s) {
+    return String(s || "").replace(/\s+/g, "").toUpperCase();
+  }
+
+  function onStandaloneUnlock(e) {
+    e.preventDefault();
+    var typed = normalize(standaloneCode.value);
+    if (!typed) {
+      standaloneLockMsg.textContent = "Type the code word first.";
+      standaloneLockMsg.className = "bad";
+      return;
+    }
+    if (typed === CODE) {
+      standaloneLockMsg.textContent = "Room unlocked! Access granted to the next room.";
+      standaloneLockMsg.className = "good";
+      standaloneLock.classList.add("glow");
+      factsBox.className = "on";
+    } else {
+      standaloneLockMsg.textContent = "That code does not open the door. Verify all 4 statements above.";
+      standaloneLockMsg.className = "bad";
+      standaloneLock.classList.remove("shake");
+      void standaloneLock.offsetWidth;
+      standaloneLock.classList.add("shake");
+      standaloneCode.select();
+    }
+  }
+
+  quizForm.addEventListener("submit", onVerify);
+  resetBtn.addEventListener("click", onReset);
+  standaloneLockForm.addEventListener("submit", onStandaloneUnlock);
+
+  renderStatements();
+  updateProgress();
+})();
+</script>
+</body>
+</html>
